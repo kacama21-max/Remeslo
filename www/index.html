@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Řemeslo</title>
+<style>
+:root{--green:#123d2b;--green2:#1b5a3e;--cream:#f7f3e6;--card:#fffdf6;--ink:#22271f;--mut:#6d7264;--acc:#2e7d4f;--lime:#cfe8b8;--line:#e3ddc9;--red:#b3261e}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--cream);color:var(--ink);padding-bottom:84px}
+header{background:var(--green);color:var(--cream);padding:18px 16px 14px;position:sticky;top:0;z-index:5}
+header .logo{font-size:26px;font-weight:800;letter-spacing:2px}
+header .sub{color:var(--lime);font-size:13px;margin-top:2px}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 12px}h2{font-size:18px;margin:18px 0 8px}h3{font-size:16px;margin:14px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #c9c2a8;border-radius:10px;font-size:16px;background:#fff;color:var(--ink)}
+textarea{min-height:70px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+button{background:var(--green);color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:16px;font-weight:600;cursor:pointer;width:100%;margin:8px 0}
+button.sec{background:#e9e3cf;color:var(--green)}
+button.danger{background:var(--red)}
+button.small{width:auto;padding:7px 12px;font-size:14px;margin:2px}
+button:disabled{opacity:.5}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--green);display:flex;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none;color:var(--lime);border-radius:0;margin:0;padding:12px 2px;font-size:13px;font-weight:600}
+nav button.on{color:#fff;background:var(--green2)}
+.badge{display:inline-block;background:var(--lime);color:var(--green);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:700}
+.badge.warn{background:#f6d8a8}.badge.done{background:#bfe3c8}
+.mut{color:var(--mut);font-size:14px}.right{text-align:right}.big{font-size:24px;font-weight:800;color:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+td.r,th.r{text-align:right;white-space:nowrap}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.tabs button{width:auto;flex:1;padding:10px 4px;font-size:14px;background:#e9e3cf;color:var(--green)}
+.tabs button.on{background:var(--green);color:#fff}
+.err{color:var(--red);font-weight:600}.ok{color:var(--acc);font-weight:600}
+.offer{background:#fff;border:1px solid var(--line);border-radius:8px;padding:22px}
+.hidden{display:none!important}
+@media print{header,nav,.noprint{display:none!important}body{padding:0;background:#fff}main{max-width:none;padding:0}.offer{border:0}}
+</style>
+</head>
+<body>
+<header><div class="logo">ŘEMESLO</div><div class="sub">Na řemeslo máte ruce. Na čísla Řemeslo.</div></header>
+<main id="app"></main>
+<nav id="nav" class="hidden">
+<button data-v="jobs">Zakázky</button><button data-v="calc">Kalkulačky</button><button data-v="price">Ceník</button><button data-v="account">Účet</button>
+</nav>
+<script>
+"use strict";
+var TRADES=["malíř","zedník","obkladač","podlahář","sádrokartonář","elektrikář","instalatér","jiné"];
+var STATUSES=["rozpracovaná","odeslaná","schválená","dokončená"];
+var REVIEW_USER="review@remeslo.cz", REVIEW_CODE="REMESLO-REVIEW-2026";
+var $=function(id){return document.getElementById(id)};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function fmt(n){n=Math.round((+n||0)*100)/100;return n.toLocaleString("cs-CZ",{minimumFractionDigits:0,maximumFractionDigits:2})+" Kč"}
+function num(v){var n=parseFloat(String(v).replace(",","."));return isNaN(n)?0:n}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function hash(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return "h"+h.toString(36)}
+function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function save(k,v){localStorage.setItem(k,JSON.stringify(v))}
+function users(){return load("remeslo_users",{})}
+function saveUsers(u){save("remeslo_users",u)}
+function session(){return localStorage.getItem("remeslo_session")||""}
+function me(){var u=users();return u[session()]||null}
+function dataKey(){return "remeslo_data_"+session()}
+function defaultData(){var rates={};TRADES.forEach(function(t){rates[t]=350});
+ return{jobs:[],priceList:[],settings:{rates:rates,margin:15,vat:12,transport:0}}}
+function data(){var d=load(dataKey(),null);if(!d){d=defaultData();save(dataKey(),d)}return d}
+function saveData(d){save(dataKey(),d)}
+function isLifetimeCode(c){c=String(c||"").trim().toUpperCase();return c===REVIEW_CODE||/^REMESLO-TEST-[A-Z0-9-]{4,}$/.test(c)}
+function trialDaysLeft(u){if(!u||u.lifetime)return 999;var ms=30*864e5-(Date.now()-u.created);return Math.ceil(ms/864e5)}
+function hasAccess(u){return u&&(u.lifetime||trialDaysLeft(u)>0)}
+var view="jobs",currentJobId=null,calcTab="beton",authMode="login",msg="";
+function setView(v){view=v;render()}
+document.querySelectorAll("#nav button").forEach(function(b){b.onclick=function(){currentJobId=null;setView(b.dataset.v)}});
+function render(){
+ var u=me();
+ $("nav").classList.toggle("hidden",!u||!hasAccess(u));
+ document.querySelectorAll("#nav button").forEach(function(b){b.classList.toggle("on",b.dataset.v===view)});
+ if(!u)return renderAuth();
+ if(!hasAccess(u))return renderPaywall(u);
+ if(currentJobId)return renderJob();
+ if(view==="calc")return renderCalc();
+ if(view==="price")return renderPrice();
+ if(view==="account")return renderAccount(u);
+ return renderJobs();
+}
+/* ---------- Auth ---------- */
+function renderAuth(){
+ var reg=authMode==="register";
+ $("app").innerHTML='<h1>'+(reg?"Registrace":"Přihlášení")+'</h1>'
+ +(msg?'<p class="err">'+esc(msg)+'</p>':"")
+ +'<div class="card">'
+ +(reg?'<label>Jméno</label><input id="a-name" autocomplete="name">':"")
+ +'<label>E-mail</label><input id="a-email" type="email" autocomplete="email">'
+ +'<label>Heslo</label><input id="a-pass" type="password" autocomplete="'+(reg?"new-password":"current-password")+'">'
+ +'<button id="a-go">'+(reg?"Zaregistrovat se (30 dní zdarma)":"Přihlásit se")+'</button>'
+ +'<button class="sec" id="a-switch">'+(reg?"Už mám účet – přihlásit se":"Nemám účet – registrace")+'</button></div>'
+ +'<div class="card"><h2>Mám přístupový kód</h2><p class="mut">Testeři s kódem mají Řemeslo doživotně zdarma. Zadejte svůj e-mail a kód.</p>'
+ +'<label>E-mail</label><input id="c-email" type="email">'
+ +'<label>Přístupový kód</label><input id="c-code" placeholder="REMESLO-TEST-…" autocapitalize="characters">'
+ +'<button id="c-go">Aktivovat kód</button></div>';
+ $("a-switch").onclick=function(){authMode=reg?"login":"register";msg="";render()};
+ $("a-go").onclick=function(){
+   var email=$("a-email").value.trim().toLowerCase(),pass=$("a-pass").value,u=users();
+   if(!email||!pass){msg="Vyplňte e-mail a heslo.";return render()}
+   if(email===REVIEW_USER&&pass===REVIEW_CODE){
+     if(!u[email])u[email]={name:"Reviewer",email:email,pass:hash(pass),created:Date.now(),lifetime:true,code:REVIEW_CODE};
+     u[email].lifetime=true;saveUsers(u);localStorage.setItem("remeslo_session",email);msg="";view="jobs";return render()}
+   if(reg){
+     if(u[email]){msg="Účet s tímto e-mailem už existuje. Přihlaste se.";return render()}
+     u[email]={name:$("a-name").value.trim(),email:email,pass:hash(pass),created:Date.now(),lifetime:false};
+     saveUsers(u);localStorage.setItem("remeslo_session",email);msg="";view="jobs";return render()}
+   if(!u[email]||u[email].pass!==hash(pass)){msg="Nesprávný e-mail nebo heslo.";return render()}
+   localStorage.setItem("remeslo_session",email);msg="";view="jobs";render()};
+ $("c-go").onclick=function(){
+   var email=$("c-email").value.trim().toLowerCase(),code=$("c-code").value.trim().toUpperCase(),u=users();
+   if(!email){msg="Zadejte e-mail.";return render()}
+   if(!isLifetimeCode(code)){msg="Tento kód není platný.";return render()}
+   if(!u[email])u[email]={name:"",email:email,pass:hash(code),created:Date.now(),lifetime:true,code:code};
+   u[email].lifetime=true;u[email].code=code;saveUsers(u);
+   localStorage.setItem("remeslo_session",email);msg="";view="jobs";render()};
+}
+function renderPaywall(u){
+ $("app").innerHTML='<h1>Zkušební doba skončila</h1><div class="card">'
+ +'<p>Vašich 30 dní zdarma uplynulo. Řemeslo stojí <b>190 Kč / měsíc</b> a platí se přes Google Play.</p>'
+ +'<p class="mut">Platba přes Google Play bude dostupná v aplikaci z obchodu Google Play. Vaše data zůstávají uložená v zařízení.</p>'
+ +(msg?'<p class="err">'+esc(msg)+'</p>':"")
+ +'<h2>Máte přístupový kód?</h2><label>Kód</label><input id="p-code" autocapitalize="characters">'
+ +'<button id="p-go">Aktivovat kód</button>'
+ +'<button class="sec" id="p-out">Odhlásit se</button></div>';
+ $("p-go").onclick=function(){var code=$("p-code").value.trim().toUpperCase();
+   if(!isLifetimeCode(code)){msg="Tento kód není platný.";return render()}
+   var all=users();all[u.email].lifetime=true;all[u.email].code=code;saveUsers(all);msg="";render()};
+ $("p-out").onclick=logout;
+}
+function logout(){localStorage.removeItem("remeslo_session");currentJobId=null;view="jobs";msg="";render()}
+/* ---------- Jobs ---------- */
+function totals(j){
+ var mat=0,lab=0,oth=0,cost=0;
+ j.items.forEach(function(it){var s=num(it.qty)*num(it.price);cost+=num(it.qty)*num(it.cost);
+   if(it.type==="material")mat+=s;else if(it.type==="labour")lab+=s;else oth+=s});
+ var margin=mat*num(j.margin)/100;
+ var sub=mat+lab+oth+margin+num(j.transport);
+ var disc=sub*num(j.discount)/100;
+ var noVat=sub-disc, vat=noVat*num(j.vat)/100;
+ return{mat:mat,lab:lab,oth:oth,margin:margin,sub:sub,disc:disc,noVat:noVat,vat:vat,total:noVat+vat,cost:cost,profit:noVat-cost};
+}
+function renderJobs(){
+ var d=data(),u=me();
+ var head='<h1>Moje zakázky</h1>'+(u.lifetime?'<p><span class="badge done">Doživotní přístup zdarma</span></p>'
+   :'<p><span class="badge warn">Zkušební doba: zbývá '+trialDaysLeft(u)+' dní</span></p>')
+  +'<button id="j-new">+ Nová zakázka</button>';
+ if(!d.jobs.length){$("app").innerHTML=head+'<div class="card"><p class="mut">Zatím tu nic není. Vytvořte první zakázku a naceněte ji.</p></div>'}
+ else{$("app").innerHTML=head+d.jobs.map(function(j){var t=totals(j);
+   return '<div class="card" data-job="'+j.id+'" style="cursor:pointer"><b>'+esc(j.title)+'</b> '
+   +'<span class="badge'+(j.status==="dokončená"?" done":"")+'">'+esc(j.status)+'</span>'
+   +'<div class="mut">'+esc(j.customer||"")+(j.customer?" · ":"")+esc(j.trade)+'</div>'
+   +'<div class="big">'+fmt(t.total)+'</div><div class="mut">vč. DPH '+esc(j.vat)+' %</div></div>'}).join("")}
+ $("j-new").onclick=function(){var d2=data(),s=d2.settings;
+   var j={id:uid(),title:"Nová zakázka",customer:"",trade:TRADES[0],status:STATUSES[0],items:[],
+     margin:s.margin,transport:s.transport,discount:0,vat:s.vat,notes:"",created:Date.now()};
+   d2.jobs.unshift(j);saveData(d2);currentJobId=j.id;render()};
+ document.querySelectorAll("[data-job]").forEach(function(el){el.onclick=function(){currentJobId=el.dataset.job;render()}});
+}
+function getJob(){var d=data();return d.jobs.filter(function(j){return j.id===currentJobId})[0]||null}
+function updateJob(mut){var d=data();var j=d.jobs.filter(function(x){return x.id===currentJobId})[0];if(!j)return;mut(j,d);saveData(d);render()}
+function itemRows(j,type){
+ var items=j.items.filter(function(i){return i.type===type});
+ if(!items.length)return '<p class="mut">Žádné položky.</p>';
+ return '<table>'+items.map(function(it){
+  return '<tr><td><b>'+esc(it.name)+'</b><div class="mut">'+esc(it.qty)+' '+esc(it.unit)+' × '+fmt(it.price)
+  +(num(it.cost)?' · náklad '+fmt(it.cost)+'/'+esc(it.unit):"")+'</div></td>'
+  +'<td class="r">'+fmt(num(it.qty)*num(it.price))+'<br><button class="small sec" data-del="'+it.id+'">Smazat</button></td></tr>'}).join("")+'</table>';
+}
+function renderJob(){
+ var j=getJob();if(!j){currentJobId=null;return renderJobs()}
+ var d=data(),t=totals(j);
+ function opts(list,val){return list.map(function(o){return '<option'+(String(o)===String(val)?" selected":"")+'>'+esc(o)+'</option>'}).join("")}
+ $("app").innerHTML='<button class="sec" id="back">← Zpět na zakázky</button>'
+ +'<div class="card"><label>Název zakázky</label><input id="j-title" value="'+esc(j.title)+'">'
+ +'<label>Zákazník</label><input id="j-customer" value="'+esc(j.customer)+'">'
+ +'<div class="row"><div><label>Řemeslo</label><select id="j-trade">'+opts(TRADES,j.trade)+'</select></div>'
+ +'<div><label>Stav</label><select id="j-status">'+opts(STATUSES,j.status)+'</select></div></div>'
+ +'<label>Poznámka</label><textarea id="j-notes">'+esc(j.notes)+'</textarea>'
+ +'<button id="j-save">Uložit údaje zakázky</button></div>'
+ +'<div class="card"><h2>Materiál</h2>'+itemRows(j,"material")
+ +'<h3>Přidat materiál</h3><label>Název</label><input id="m-name" placeholder="např. Beton C20/25">'
+ +'<div class="row"><div><label>Množství</label><input id="m-qty" type="number" step="any" value="1"></div>'
+ +'<div><label>Jednotka</label><input id="m-unit" value="ks"></div></div>'
+ +'<div class="row"><div><label>Cena pro zákazníka / jednotku (Kč)</label><input id="m-price" type="number" step="any"></div>'
+ +'<div><label>Můj náklad / jednotku (Kč)</label><input id="m-cost" type="number" step="any"></div></div>'
+ +(d.priceList.length?'<label>Nebo z ceníku</label><select id="m-from"><option value="">— vyberte —</option>'
+   +d.priceList.map(function(p,i){return '<option value="'+i+'">'+esc(p.name)+' ('+fmt(p.price)+'/'+esc(p.unit)+')</option>'}).join("")+'</select>':"")
+ +'<button id="m-add">Přidat materiál</button>'
+ +'<button class="sec" id="m-calc">Spočítat materiál kalkulačkou</button></div>'
+ +'<div class="card"><h2>Práce</h2>'+itemRows(j,"labour")
+ +'<h3>Přidat práci</h3><label>Popis</label><input id="l-name" placeholder="např. Obkládání koupelny">'
+ +'<div class="row"><div><label>Hodiny</label><input id="l-hours" type="number" step="any" value="1"></div>'
+ +'<div><label>Hodinová sazba (Kč)</label><input id="l-rate" type="number" step="any" value="'+esc(d.settings.rates[j.trade]||350)+'"></div></div>'
+ +'<button id="l-add">Přidat práci</button></div>'
+ +'<div class="card"><h2>Ostatní položky</h2>'+itemRows(j,"other")
+ +'<label>Název</label><input id="o-name" placeholder="např. Pronájem lešení">'
+ +'<div class="row"><div><label>Množství</label><input id="o-qty" type="number" step="any" value="1"></div>'
+ +'<div><label>Cena / jednotku (Kč)</label><input id="o-price" type="number" step="any"></div>'
+ +'<div><label>Náklad / jednotku (Kč)</label><input id="o-cost" type="number" step="any"></div></div>'
+ +'<button id="o-add">Přidat položku</button></div>'
+ +'<div class="card"><h2>Souhrn a nastavení ceny</h2>'
+ +'<div class="row"><div><label>Marže na materiál (%)</label><input id="s-margin" type="number" step="any" value="'+esc(j.margin)+'"></div>'
+ +'<div><label>Doprava (Kč)</label><input id="s-transport" type="number" step="any" value="'+esc(j.transport)+'"></div></div>'
+ +'<div class="row"><div><label>Sleva (%)</label><input id="s-discount" type="number" step="any" value="'+esc(j.discount)+'"></div>'
+ +'<div><label>DPH</label><select id="s-vat">'+[21,12,0].map(function(v){return '<option value="'+v+'"'+(num(j.vat)===v?" selected":"")+'>'+v+' %</option>'}).join("")+'</select></div></div>'
+ +'<button id="s-save">Uložit a přepočítat</button>'
+ +'<table>'
+ +'<tr><td>Materiál</td><td class="r">'+fmt(t.mat)+'</td></tr>'
+ +'<tr><td>Práce</td><td class="r">'+fmt(t.lab)+'</td></tr>'
+ +'<tr><td>Ostatní</td><td class="r">'+fmt(t.oth)+'</td></tr>'
+ +'<tr><td>Marže na materiál ('+esc(j.margin)+' %)</td><td class="r">'+fmt(t.margin)+'</td></tr>'
+ +'<tr><td>Doprava</td><td class="r">'+fmt(j.transport)+'</td></tr>'
+ +(t.disc?'<tr><td>Sleva ('+esc(j.discount)+' %)</td><td class="r">−'+fmt(t.disc)+'</td></tr>':"")
+ +'<tr><td><b>Celkem bez DPH</b></td><td class="r"><b>'+fmt(t.noVat)+'</b></td></tr>'
+ +'<tr><td>DPH '+esc(j.vat)+' %</td><td class="r">'+fmt(t.vat)+'</td></tr>'
+ +'<tr><td><b>Celkem s DPH</b></td><td class="r big">'+fmt(t.total)+'</td></tr></table>'
+ +'<p class="mut">Jen pro vás (zákazník nevidí): moje náklady '+fmt(t.cost)+' · zisk bez DPH <b>'+fmt(t.profit)+'</b></p>'
+ +'<button id="j-offer">Zobrazit cenovou nabídku pro zákazníka</button>'
+ +'<button class="danger" id="j-delete">Smazat zakázku</button></div>';
+ $("back").onclick=function(){currentJobId=null;render()};
+ $("j-save").onclick=function(){updateJob(function(jj){jj.title=$("j-title").value.trim()||"Zakázka";
+   jj.customer=$("j-customer").value.trim();jj.trade=$("j-trade").value;jj.status=$("j-status").value;jj.notes=$("j-notes").value})};
+ function addItem(it){updateJob(function(jj){jj.items.push(it)})}
+ $("m-add").onclick=function(){var name=$("m-name").value.trim();if(!name)return alert("Zadejte název materiálu.");
+   addItem({id:uid(),type:"material",name:name,qty:num($("m-qty").value),unit:$("m-unit").value.trim()||"ks",
+     price:num($("m-price").value),cost:num($("m-cost").value)})};
+ var mf=$("m-from");if(mf)mf.onchange=function(){var p=data().priceList[mf.value];if(!p)return;
+   $("m-name").value=p.name;$("m-unit").value=p.unit;$("m-price").value=p.price;$("m-cost").value=p.cost||""};
+ $("m-calc").onclick=function(){view="calc";render()};
+ $("l-add").onclick=function(){var name=$("l-name").value.trim()||("Práce – "+j.trade);
+   addItem({id:uid(),type:"labour",name:name,qty:num($("l-hours").value),unit:"hod",
+     price:num($("l-rate").value),cost:0})};
+ $("o-add").onclick=function(){var name=$("o-name").value.trim();if(!name)return alert("Zadejte název položky.");
+   addItem({id:uid(),type:"other",name:name,qty:num($("o-qty").value),unit:"ks",
+     price:num($("o-price").value),cost:num($("o-cost").value)})};
+ document.querySelectorAll("[data-del]").forEach(function(b){b.onclick=function(){
+   updateJob(function(jj){jj.items=jj.items.filter(function(i){return i.id!==b.dataset.del})})}});
+ $("s-save").onclick=function(){updateJob(function(jj){jj.margin=num($("s-margin").value);
+   jj.transport=num($("s-transport").value);jj.discount=num($("s-discount").value);jj.vat=num($("s-vat").value)})};
+ $("j-offer").onclick=function(){renderOffer(j)};
+ $("j-delete").onclick=function(){if(!confirm("Opravdu smazat tuto zakázku?"))return;
+   var d2=data();d2.jobs=d2.jobs.filter(function(x){return x.id!==j.id});saveData(d2);currentJobId=null;render()};
+}
+function offerText(j){
+ var t=totals(j),lines=["CENOVÁ NABÍDKA – "+j.title];
+ if(j.customer)lines.push("Zákazník: "+j.customer);
+ lines.push("Řemeslo: "+j.trade,"");
+ j.items.forEach(function(it){lines.push(it.name+": "+it.qty+" "+it.unit+" × "+fmt(it.price)+" = "+fmt(num(it.qty)*num(it.price)))});
+ if(t.margin)lines.push("Marže na materiál: "+fmt(t.margin));
+ if(num(j.transport))lines.push("Doprava: "+fmt(j.transport));
+ if(t.disc)lines.push("Sleva: −"+fmt(t.disc));
+ lines.push("","Celkem bez DPH: "+fmt(t.noVat),"DPH "+j.vat+" %: "+fmt(t.vat),"Celkem s DPH: "+fmt(t.total));
+ if(j.notes)lines.push("",j.notes);
+ return lines.join("\n");
+}
+function renderOffer(j){
+ var t=totals(j);
+ $("app").innerHTML='<button class="sec noprint" id="back">← Zpět na zakázku</button>'
+ +'<div class="offer"><h1 style="color:var(--green)">Cenová nabídka</h1>'
+ +'<p><b>'+esc(j.title)+'</b>'+(j.customer?'<br>Zákazník: '+esc(j.customer):"")+'<br>Řemeslo: '+esc(j.trade)+'</p>'
+ +'<table><tr><th>Položka</th><th class="r">Množství</th><th class="r">Cena</th><th class="r">Celkem</th></tr>'
+ +j.items.map(function(it){return '<tr><td>'+esc(it.name)+'</td><td class="r">'+esc(it.qty)+' '+esc(it.unit)
+   +'</td><td class="r">'+fmt(it.price)+'</td><td class="r">'+fmt(num(it.qty)*num(it.price))+'</td></tr>'}).join("")
+ +(t.margin?'<tr><td colspan="3">Marže na materiál</td><td class="r">'+fmt(t.margin)+'</td></tr>':"")
+ +(num(j.transport)?'<tr><td colspan="3">Doprava</td><td class="r">'+fmt(j.transport)+'</td></tr>':"")
+ +(t.disc?'<tr><td colspan="3">Sleva</td><td class="r">−'+fmt(t.disc)+'</td></tr>':"")
+ +'<tr><td colspan="3"><b>Celkem bez DPH</b></td><td class="r"><b>'+fmt(t.noVat)+'</b></td></tr>'
+ +'<tr><td colspan="3">DPH '+esc(j.vat)+' %</td><td class="r">'+fmt(t.vat)+'</td></tr>'
+ +'<tr><td colspan="3"><b>Celkem s DPH</b></td><td class="r"><b>'+fmt(t.total)+'</b></td></tr></table>'
+ +(j.notes?'<p>'+esc(j.notes)+'</p>':"")+'</div>'
+ +'<div class="noprint"><button id="o-print">Tisk / uložit jako PDF</button>'
+ +'<button class="sec" id="o-copy">Kopírovat nabídku jako text</button><p id="o-msg" class="ok"></p></div>';
+ $("back").onclick=render;
+ $("o-print").onclick=function(){window.print()};
+ $("o-copy").onclick=function(){var txt=offerText(j);
+   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){$("o-msg").textContent="Nabídka zkopírována."})}
+   else{var ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);ta.select();
+     try{document.execCommand("copy");$("o-msg").textContent="Nabídka zkopírována."}catch(e){$("o-msg").textContent=txt}
+     document.body.removeChild(ta)}};
+}
+/* ---------- Calculators ---------- */
+var CALCS={
+ beton:{label:"Beton",fields:[["delka","Délka desky (m)",5],["sirka","Šířka desky (m)",4],["tloustka","Tloušťka (m)",0.15],
+   ["rezerva","Rezerva (%)",10],["baleni","Velikost balení / dodávky (m³, 0 = bez zaokrouhlení)",0.5]],
+  compute:function(v){var raw=v.delka*v.sirka*v.tloustka;return{raw:raw,unit:"m³",name:"Beton",
+   explain:"Objem = "+v.delka+" × "+v.sirka+" × "+v.tloustka+" = "+raw.toFixed(2)+" m³"}}},
+ barva:{label:"Barva",fields:[["plocha","Plocha stěn (m²)",40],["vrstvy","Počet vrstev",2],["vydatnost","Vydatnost (m²/l)",8],
+   ["rezerva","Rezerva (%)",10],["baleni","Velikost plechovky (l)",5]],
+  compute:function(v){var raw=v.plocha*v.vrstvy/Math.max(v.vydatnost,0.01);return{raw:raw,unit:"l",name:"Barva",
+   explain:v.plocha+" m² × "+v.vrstvy+" vrstvy ÷ "+v.vydatnost+" m²/l = "+raw.toFixed(2)+" l"}}},
+ zdivo:{label:"Zdivo",fields:[["plocha","Plocha zdi (m²)",20],["sirka","Šířka tvárnice/cihly (m)",0.44],["vyska","Výška tvárnice/cihly (m)",0.25],
+   ["rezerva","Rezerva (%)",5],["baleni","Kusů na paletě (0 = bez zaokrouhlení)",60]],
+  compute:function(v){var per=1/Math.max(v.sirka*v.vyska,0.0001);var raw=v.plocha*per;
+   return{raw:raw,unit:"ks",name:"Tvárnice / cihly",
+   explain:per.toFixed(1)+" ks/m² × "+v.plocha+" m² = "+Math.ceil(raw)+" ks; odhad malty cca "+(v.plocha*0.03).toFixed(2)+" m³"}}},
+ dlazba:{label:"Dlažba / obklady",fields:[["plocha","Plocha (m²)",12],["sirka","Šířka dlaždice (m)",0.6],["vyska","Výška dlaždice (m)",0.6],
+   ["rezerva","Rezerva na prořez (%)",10],["baleni","m² v balení (0 = bez zaokrouhlení)",1.44]],
+  compute:function(v){var raw=v.plocha;var pcs=Math.ceil(v.plocha/Math.max(v.sirka*v.vyska,0.0001));
+   return{raw:raw,unit:"m²",name:"Dlažba / obklady",
+   explain:v.plocha+" m² ≈ "+pcs+" dlaždic "+v.sirka+"×"+v.vyska+" m (bez rezervy)"}}}
+};
+function renderCalc(){
+ var c=CALCS[calcTab],d=data();
+ $("app").innerHTML='<h1>Kalkulačky materiálu</h1><div class="tabs">'
+ +Object.keys(CALCS).map(function(k){return '<button data-c="'+k+'" class="'+(k===calcTab?"on":"")+'">'+CALCS[k].label+'</button>'}).join("")
+ +'</div><div class="card"><h2>'+c.label+'</h2>'
+ +c.fields.map(function(f){return '<label>'+f[1]+'</label><input id="cf-'+f[0]+'" type="number" step="any" value="'+f[2]+'">'}).join("")
+ +'<button id="c-calc">Spočítat</button><div id="c-out"></div></div>';
+ document.querySelectorAll("[data-c]").forEach(function(b){b.onclick=function(){calcTab=b.dataset.c;render()}});
+ $("c-calc").onclick=function(){
+   var v={};c.fields.forEach(function(f){v[f[0]]=num($("cf-"+f[0]).value)});
+   var r=c.compute(v),withRes=r.raw*(1+(v.rezerva||0)/100),qty=withRes,packs=null;
+   if(v.baleni>0){packs=Math.ceil(withRes/v.baleni);qty=packs*v.baleni}
+   qty=Math.round(qty*100)/100;
+   var jobs=data().jobs;
+   $("c-out").innerHTML='<p>'+esc(r.explain)+'</p>'
+   +'<p>S rezervou '+(v.rezerva||0)+' %: <b>'+withRes.toFixed(2)+' '+r.unit+'</b>'
+   +(packs?' → <b>'+packs+' balení</b> = '+qty+' '+r.unit:"")+'</p>'
+   +'<h3>Přidat do zakázky jako materiál</h3>'
+   +(jobs.length?'<label>Zakázka</label><select id="c-job">'
+     +jobs.map(function(j){return '<option value="'+j.id+'"'+(j.id===currentJobId?" selected":"")+'>'+esc(j.title)+'</option>'}).join("")+'</select>'
+     :'<p class="mut">Nejdřív vytvořte zakázku v záložce Zakázky.</p>')
+   +'<label>Název položky</label><input id="c-name" value="'+esc(r.name)+'">'
+   +'<div class="row"><div><label>Množství ('+r.unit+') – lze ručně upravit</label><input id="c-qty" type="number" step="any" value="'+qty+'"></div>'
+   +'<div><label>Cena / '+r.unit+' (Kč)</label><input id="c-price" type="number" step="any"></div>'
+   +'<div><label>Náklad / '+r.unit+' (Kč)</label><input id="c-cost" type="number" step="any"></div></div>'
+   +(jobs.length?'<button id="c-add">Přidat do zakázky</button>':"")
+   +'<p id="c-msg" class="ok"></p>';
+   var add=$("c-add");if(add)add.onclick=function(){
+     var d2=data(),job=d2.jobs.filter(function(j){return j.id===$("c-job").value})[0];if(!job)return;
+     job.items.push({id:uid(),type:"material",name:$("c-name").value.trim()||r.name,
+       qty:num($("c-qty").value),unit:r.unit,price:num($("c-price").value),cost:num($("c-cost").value)});
+     saveData(d2);$("c-msg").textContent="Přidáno do zakázky „"+job.title+"“."};
+ };
+}
+/* ---------- Price list & settings ---------- */
+function renderPrice(){
+ var d=data(),s=d.settings;
+ $("app").innerHTML='<h1>Ceník a sazby</h1><div class="card"><h2>Hodinové sazby podle řemesla</h2>'
+ +TRADES.map(function(t){return '<label>'+esc(t)+' (Kč/hod)</label><input id="rate-'+esc(t)+'" type="number" step="any" value="'+esc(s.rates[t]||0)+'">'}).join("")
+ +'<div class="row"><div><label>Výchozí marže na materiál (%)</label><input id="set-margin" type="number" step="any" value="'+esc(s.margin)+'"></div>'
+ +'<div><label>Výchozí doprava (Kč)</label><input id="set-transport" type="number" step="any" value="'+esc(s.transport)+'"></div>'
+ +'<div><label>Výchozí DPH</label><select id="set-vat">'+[21,12,0].map(function(v){return '<option value="'+v+'"'+(num(s.vat)===v?" selected":"")+'>'+v+' %</option>'}).join("")+'</select></div></div>'
+ +'<button id="set-save">Uložit sazby a nastavení</button><p id="set-msg" class="ok"></p></div>'
+ +'<div class="card"><h2>Uložený ceník materiálu</h2>'
+ +(d.priceList.length?'<table>'+d.priceList.map(function(p,i){
+   return '<tr><td><b>'+esc(p.name)+'</b><div class="mut">'+fmt(p.price)+'/'+esc(p.unit)
+   +(num(p.cost)?' · náklad '+fmt(p.cost):"")+'</div></td>'
+   +'<td class="r"><button class="small sec" data-pdel="'+i+'">Smazat</button></td></tr>'}).join("")+'</table>'
+   :'<p class="mut">Ceník je prázdný.</p>')
+ +'<h3>Přidat položku</h3><label>Název</label><input id="p-name">'
+ +'<div class="row"><div><label>Jednotka</label><input id="p-unit" value="ks"></div>'
+ +'<div><label>Cena (Kč)</label><input id="p-price" type="number" step="any"></div>'
+ +'<div><label>Náklad (Kč)</label><input id="p-cost" type="number" step="any"></div></div>'
+ +'<button id="p-add">Přidat do ceníku</button></div>';
+ $("set-save").onclick=function(){var d2=data();
+   TRADES.forEach(function(t){d2.settings.rates[t]=num($("rate-"+t).value)});
+   d2.settings.margin=num($("set-margin").value);d2.settings.transport=num($("set-transport").value);
+   d2.settings.vat=num($("set-vat").value);saveData(d2);$("set-msg").textContent="Uloženo."};
+ $("p-add").onclick=function(){var name=$("p-name").value.trim();if(!name)return alert("Zadejte název položky.");
+   var d2=data();d2.priceList.push({name:name,unit:$("p-unit").value.trim()||"ks",
+     price:num($("p-price").value),cost:num($("p-cost").value)});saveData(d2);render()};
+ document.querySelectorAll("[data-pdel]").forEach(function(b){b.onclick=function(){
+   var d2=data();d2.priceList.splice(+b.dataset.pdel,1);saveData(d2);render()}});
+}
+/* ---------- Account ---------- */
+function renderAccount(u){
+ var status=u.lifetime?'<span class="badge done">Doživotní přístup zdarma'+(u.code?" (kód "+esc(u.code)+")":"")+'</span>'
+   :'<span class="badge warn">Zkušební doba zdarma: zbývá '+trialDaysLeft(u)+' dní, poté 190 Kč/měsíc přes Google Play</span>';
+ $("app").innerHTML='<h1>Můj účet</h1><div class="card">'
+ +'<p><b>'+esc(u.name||"")+'</b><br>'+esc(u.email)+'</p><p>'+status+'</p>'
+ +(msg?'<p class="err">'+esc(msg)+'</p>':"")
+ +(!u.lifetime?'<h2>Aktivovat přístupový kód</h2><label>Kód</label><input id="ac-code" autocapitalize="characters">'
+   +'<button id="ac-go">Aktivovat kód</button>':"")
+ +'<button class="sec" id="ac-out">Odhlásit se</button></div>'
+ +'<div class="card"><h2>Smazání účtu</h2><p class="mut">Smaže účet i všechna data uložená v tomto zařízení. Tuto akci nelze vrátit.</p>'
+ +'<button class="danger" id="ac-del">Smazat můj účet a data</button></div>';
+ var go=$("ac-go");if(go)go.onclick=function(){var code=$("ac-code").value.trim().toUpperCase();
+   if(!isLifetimeCode(code)){msg="Tento kód není platný.";return render()}
+   var all=users();all[u.email].lifetime=true;all[u.email].code=code;saveUsers(all);msg="";render()};
+ $("ac-out").onclick=logout;
+ $("ac-del").onclick=function(){if(!confirm("Opravdu smazat účet a všechna data?"))return;
+   var all=users();delete all[u.email];saveUsers(all);
+   localStorage.removeItem(dataKey());logout()};
+}
+render();
+</script>
+</body>
+</html>
