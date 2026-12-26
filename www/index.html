@@ -38,6 +38,9 @@ td.r,th.r{text-align:right;white-space:nowrap}
 .err{color:var(--red);font-weight:600}.ok{color:var(--acc);font-weight:600}
 .offer{background:#fff;border:1px solid var(--line);border-radius:8px;padding:22px}
 .hidden{display:none!important}
+.info{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--green);color:#fff;font-size:12px;font-weight:700;font-style:italic;cursor:pointer;margin-left:6px;vertical-align:middle;user-select:none}
+.help{display:none;background:#eef4e4;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--ink);margin:4px 0 8px;line-height:1.45}
+.help.on{display:block}
 @media print{header,nav,.noprint{display:none!important}body{padding:0;background:#fff}main{max-width:none;padding:0}.offer{border:0}}
 </style>
 </head>
@@ -73,6 +76,45 @@ function isLifetimeCode(c){c=String(c||"").trim().toUpperCase();return c===REVIE
 function trialDaysLeft(u){if(!u||u.lifetime)return 999;var ms=30*864e5-(Date.now()-u.created);return Math.ceil(ms/864e5)}
 function hasAccess(u){return u&&(u.lifetime||trialDaysLeft(u)>0)}
 var view="jobs",currentJobId=null,calcTab="beton",authMode="login",msg="";
+
+var HELP={
+"m-name":"Název materiálu, jak se ukáže v nabídce pro zákazníka. Např. Primalex, beton C20/25, dlažba 60×60.",
+"m-qty":"Kolik toho potřebujete. Např. 3 plechovky barvy, 2,5 m³ betonu. Desetinné číslo pište s čárkou nebo tečkou.",
+"m-unit":"V čem se materiál počítá: ks (kusy), kg, l (litry), m, m², m³, balení, pytel…",
+"m-price":"Cena za jednu jednotku, kterou zaplatí zákazník. Tuto cenu zákazník uvidí v nabídce.",
+"m-cost":"Kolik za jednu jednotku zaplatíte vy v obchodě. Zákazník tuto cenu nevidí – slouží jen k výpočtu vašeho zisku. Můžete nechat prázdné.",
+"m-from":"Vyberte materiál z vašeho ceníku a údaje se vyplní samy. Ceník si nastavíte dole v záložce Ceník.",
+"l-name":"Co budete dělat. Např. malování bytu, obkládání koupelny, pokládka podlahy.",
+"l-hours":"Kolik hodin práce odhadujete. Např. 8 = jeden pracovní den.",
+"l-rate":"Vaše hodinová sazba v Kč. Předvyplní se z ceníku podle řemesla, můžete ji pro tuto zakázku změnit.",
+"o-name":"Další položka, která není materiál ani práce. Např. pronájem lešení, odvoz odpadu, doprava materiálu.",
+"o-qty":"Kolik jednotek této položky účtujete. Např. 2 dny pronájmu, 1 odvoz.",
+"o-price":"Cena za jednu jednotku pro zákazníka. Zákazník ji uvidí v nabídce.",
+"o-cost":"Váš skutečný náklad za jednu jednotku. Zákazník ho nevidí, slouží k výpočtu zisku.",
+"s-margin":"Přirážka k ceně materiálu v procentech. Např. 15 % znamená, že k ceně materiálu pro zákazníka přidáte navíc 15 %.",
+"s-transport":"Paušální částka za dopravu na zakázku v Kč. Přičte se k celkové ceně.",
+"s-discount":"Sleva z celkové ceny v procentech. Např. 10 = zákazník zaplatí o 10 % méně.",
+"s-vat":"Sazba DPH, která se přičte k ceně. 12 % bývá u prací na bydlení, 21 % standardní. Pokud nejste plátce DPH, zvolte 0 %.",
+"j-title":"Název zakázky pro vaši orientaci. Např. Malování – byt Novákovi.",
+"j-customer":"Jméno zákazníka, pro kterého zakázku děláte.",
+"j-trade":"Řemeslo, kterého se zakázka týká. Podle něj se předvyplní hodinová sazba.",
+"j-status":"V jaké fázi zakázka je: rozpracovaná, odeslaná zákazníkovi, schválená, nebo dokončená.",
+"j-notes":"Vaše poznámky k zakázce. Zákazník je nevidí.",
+"c-job":"Zakázka, do které se spočítaný materiál přidá.",
+"c-name":"Název položky, jak se ukáže v nabídce pro zákazníka.",
+"c-qty":"Spočítané množství materiálu. Můžete ho ručně upravit, když víte, že potřebujete víc nebo míň.",
+"c-price":"Cena za jednotku pro zákazníka. Zákazník ji uvidí v nabídce.",
+"c-cost":"Váš nákupní náklad za jednotku. Zákazník ho nevidí.",
+"p-name":"Název materiálu ve vašem ceníku, např. Primalex 10 l.",
+"p-unit":"Jednotka, v které se materiál počítá: ks, kg, l, m², balení…",
+"p-price":"Cena za jednotku pro zákazníka, která se bude předvyplňovat do zakázek.",
+"p-cost":"Vaše nákupní cena za jednotku. Zákazník ji nevidí.",
+"set-margin":"Marže na materiál, která se předvyplní do každé nové zakázky. V zakázce ji můžete změnit.",
+"set-transport":"Doprava v Kč, která se předvyplní do každé nové zakázky.",
+"set-vat":"Sazba DPH pro nové zakázky. Nejste-li plátce DPH, zvolte 0 %."
+};
+function info(id){return HELP[id]?'<span class="info" onclick="var h=document.getElementById(\'help-'+id+'\');h.classList.toggle(\'on\')">i</span><div class="help" id="help-'+id+'">'+HELP[id]+'</div>':""}
+function lbl(id,text){return '<label>'+text+info(id)+'</label>'}
 function setView(v){view=v;render()}
 document.querySelectorAll("#nav button").forEach(function(b){b.onclick=function(){currentJobId=null;setView(b.dataset.v)}});
 function render(){
@@ -93,14 +135,14 @@ function renderAuth(){
  $("app").innerHTML='<h1>'+(reg?"Registrace":"Přihlášení")+'</h1>'
  +(msg?'<p class="err">'+esc(msg)+'</p>':"")
  +'<div class="card">'
- +(reg?'<label>Jméno</label><input id="a-name" autocomplete="name">':"")
- +'<label>E-mail</label><input id="a-email" type="email" autocomplete="email">'
- +'<label>Heslo</label><input id="a-pass" type="password" autocomplete="'+(reg?"new-password":"current-password")+'">'
+ +(reg?lbl("a-name","Jméno")+'<input id="a-name" autocomplete="name">':"")
+ +lbl("a-email","E-mail")+'<input id="a-email" type="email" autocomplete="email">'
+ +lbl("a-pass","Heslo")+'<input id="a-pass" type="password" autocomplete="'+(reg?"new-password":"current-password")+'">'
  +'<button id="a-go">'+(reg?"Zaregistrovat se (30 dní zdarma)":"Přihlásit se")+'</button>'
  +'<button class="sec" id="a-switch">'+(reg?"Už mám účet – přihlásit se":"Nemám účet – registrace")+'</button></div>'
  +'<div class="card"><h2>Mám přístupový kód</h2><p class="mut">Testeři s kódem mají Řemeslo doživotně zdarma. Zadejte svůj e-mail a kód.</p>'
- +'<label>E-mail</label><input id="c-email" type="email">'
- +'<label>Přístupový kód</label><input id="c-code" placeholder="REMESLO-TEST-…" autocapitalize="characters">'
+ +lbl("c-email","E-mail")+'<input id="c-email" type="email">'
+ +lbl("c-code","Přístupový kód")+'<input id="c-code" placeholder="REMESLO-TEST-…" autocapitalize="characters">'
  +'<button id="c-go">Aktivovat kód</button></div>';
  $("a-switch").onclick=function(){authMode=reg?"login":"register";msg="";render()};
  $("a-go").onclick=function(){
@@ -128,7 +170,7 @@ function renderPaywall(u){
  +'<p>Vašich 30 dní zdarma uplynulo. Řemeslo stojí <b>190 Kč / měsíc</b> a platí se přes Google Play.</p>'
  +'<p class="mut">Platba přes Google Play bude dostupná v aplikaci z obchodu Google Play. Vaše data zůstávají uložená v zařízení.</p>'
  +(msg?'<p class="err">'+esc(msg)+'</p>':"")
- +'<h2>Máte přístupový kód?</h2><label>Kód</label><input id="p-code" autocapitalize="characters">'
+ +'<h2>Máte přístupový kód?</h2>'+lbl("p-code","Kód")+'<input id="p-code" autocapitalize="characters">'
  +'<button id="p-go">Aktivovat kód</button>'
  +'<button class="sec" id="p-out">Odhlásit se</button></div>';
  $("p-go").onclick=function(){var code=$("p-code").value.trim().toUpperCase();
@@ -180,38 +222,38 @@ function renderJob(){
  var d=data(),t=totals(j);
  function opts(list,val){return list.map(function(o){return '<option'+(String(o)===String(val)?" selected":"")+'>'+esc(o)+'</option>'}).join("")}
  $("app").innerHTML='<button class="sec" id="back">← Zpět na zakázky</button>'
- +'<div class="card"><label>Název zakázky</label><input id="j-title" value="'+esc(j.title)+'">'
- +'<label>Zákazník</label><input id="j-customer" value="'+esc(j.customer)+'">'
- +'<div class="row"><div><label>Řemeslo</label><select id="j-trade">'+opts(TRADES,j.trade)+'</select></div>'
- +'<div><label>Stav</label><select id="j-status">'+opts(STATUSES,j.status)+'</select></div></div>'
- +'<label>Poznámka</label><textarea id="j-notes">'+esc(j.notes)+'</textarea>'
+ +'<div class="card">'+lbl("j-title","Název zakázky")+'<input id="j-title" value="'+esc(j.title)+'">'
+ +lbl("j-customer","Zákazník")+'<input id="j-customer" value="'+esc(j.customer)+'">'
+ +'<div class="row"><div>'+lbl("j-trade","Řemeslo")+'<select id="j-trade">'+opts(TRADES,j.trade)+'</select></div>'
+ +'<div>'+lbl("j-status","Stav")+'<select id="j-status">'+opts(STATUSES,j.status)+'</select></div></div>'
+ +lbl("j-notes","Poznámka")+'<textarea id="j-notes">'+esc(j.notes)+'</textarea>'
  +'<button id="j-save">Uložit údaje zakázky</button></div>'
  +'<div class="card"><h2>Materiál</h2>'+itemRows(j,"material")
- +'<h3>Přidat materiál</h3><label>Název</label><input id="m-name" placeholder="např. Beton C20/25">'
- +'<div class="row"><div><label>Množství</label><input id="m-qty" type="number" step="any" value="1"></div>'
- +'<div><label>Jednotka</label><input id="m-unit" value="ks"></div></div>'
- +'<div class="row"><div><label>Cena pro zákazníka / jednotku (Kč)</label><input id="m-price" type="number" step="any"></div>'
- +'<div><label>Můj náklad / jednotku (Kč)</label><input id="m-cost" type="number" step="any"></div></div>'
- +(d.priceList.length?'<label>Nebo z ceníku</label><select id="m-from"><option value="">— vyberte —</option>'
+ +'<h3>Přidat materiál</h3>'+lbl("m-name","Název")+'<input id="m-name" placeholder="např. Beton C20/25">'
+ +'<div class="row"><div>'+lbl("m-qty","Množství")+'<input id="m-qty" type="number" step="any" value="1"></div>'
+ +'<div>'+lbl("m-unit","Jednotka")+'<input id="m-unit" value="ks"></div></div>'
+ +'<div class="row"><div>'+lbl("m-price","Cena pro zákazníka / jednotku (Kč)")+'<input id="m-price" type="number" step="any"></div>'
+ +'<div>'+lbl("m-cost","Můj náklad / jednotku (Kč)")+'<input id="m-cost" type="number" step="any"></div></div>'
+ +(d.priceList.length?lbl("m-from","Nebo z ceníku")+'<select id="m-from"><option value="">— vyberte —</option>'
    +d.priceList.map(function(p,i){return '<option value="'+i+'">'+esc(p.name)+' ('+fmt(p.price)+'/'+esc(p.unit)+')</option>'}).join("")+'</select>':"")
  +'<button id="m-add">Přidat materiál</button>'
  +'<button class="sec" id="m-calc">Spočítat materiál kalkulačkou</button></div>'
  +'<div class="card"><h2>Práce</h2>'+itemRows(j,"labour")
- +'<h3>Přidat práci</h3><label>Popis</label><input id="l-name" placeholder="např. Obkládání koupelny">'
- +'<div class="row"><div><label>Hodiny</label><input id="l-hours" type="number" step="any" value="1"></div>'
- +'<div><label>Hodinová sazba (Kč)</label><input id="l-rate" type="number" step="any" value="'+esc(d.settings.rates[j.trade]||350)+'"></div></div>'
+ +'<h3>Přidat práci</h3>'+lbl("l-name","Popis")+'<input id="l-name" placeholder="např. Obkládání koupelny">'
+ +'<div class="row"><div>'+lbl("l-hours","Hodiny")+'<input id="l-hours" type="number" step="any" value="1"></div>'
+ +'<div>'+lbl("l-rate","Hodinová sazba (Kč)")+'<input id="l-rate" type="number" step="any" value="'+esc(d.settings.rates[j.trade]||350)+'"></div></div>'
  +'<button id="l-add">Přidat práci</button></div>'
  +'<div class="card"><h2>Ostatní položky</h2>'+itemRows(j,"other")
- +'<label>Název</label><input id="o-name" placeholder="např. Pronájem lešení">'
- +'<div class="row"><div><label>Množství</label><input id="o-qty" type="number" step="any" value="1"></div>'
- +'<div><label>Cena / jednotku (Kč)</label><input id="o-price" type="number" step="any"></div>'
- +'<div><label>Náklad / jednotku (Kč)</label><input id="o-cost" type="number" step="any"></div></div>'
+ +lbl("o-name","Název")+'<input id="o-name" placeholder="např. Pronájem lešení">'
+ +'<div class="row"><div>'+lbl("o-qty","Množství")+'<input id="o-qty" type="number" step="any" value="1"></div>'
+ +'<div>'+lbl("o-price","Cena / jednotku (Kč)")+'<input id="o-price" type="number" step="any"></div>'
+ +'<div>'+lbl("o-cost","Náklad / jednotku (Kč)")+'<input id="o-cost" type="number" step="any"></div></div>'
  +'<button id="o-add">Přidat položku</button></div>'
  +'<div class="card"><h2>Souhrn a nastavení ceny</h2>'
- +'<div class="row"><div><label>Marže na materiál (%)</label><input id="s-margin" type="number" step="any" value="'+esc(j.margin)+'"></div>'
- +'<div><label>Doprava (Kč)</label><input id="s-transport" type="number" step="any" value="'+esc(j.transport)+'"></div></div>'
- +'<div class="row"><div><label>Sleva (%)</label><input id="s-discount" type="number" step="any" value="'+esc(j.discount)+'"></div>'
- +'<div><label>DPH</label><select id="s-vat">'+[21,12,0].map(function(v){return '<option value="'+v+'"'+(num(j.vat)===v?" selected":"")+'>'+v+' %</option>'}).join("")+'</select></div></div>'
+ +'<div class="row"><div>'+lbl("s-margin","Marže na materiál (%)")+'<input id="s-margin" type="number" step="any" value="'+esc(j.margin)+'"></div>'
+ +'<div>'+lbl("s-transport","Doprava (Kč)")+'<input id="s-transport" type="number" step="any" value="'+esc(j.transport)+'"></div></div>'
+ +'<div class="row"><div>'+lbl("s-discount","Sleva (%)")+'<input id="s-discount" type="number" step="any" value="'+esc(j.discount)+'"></div>'
+ +'<div>'+lbl("s-vat","DPH")+'<select id="s-vat">'+[21,12,0].map(function(v){return '<option value="'+v+'"'+(num(j.vat)===v?" selected":"")+'>'+v+' %</option>'}).join("")+'</select></div></div>'
  +'<button id="s-save">Uložit a přepočítat</button>'
  +'<table>'
  +'<tr><td>Materiál</td><td class="r">'+fmt(t.mat)+'</td></tr>'
@@ -289,21 +331,21 @@ function renderOffer(j){
 }
 /* ---------- Calculators ---------- */
 var CALCS={
- beton:{label:"Beton",fields:[["delka","Délka desky (m)",5],["sirka","Šířka desky (m)",4],["tloustka","Tloušťka (m)",0.15],
-   ["rezerva","Rezerva (%)",10],["baleni","Velikost balení / dodávky (m³, 0 = bez zaokrouhlení)",0.5]],
+ beton:{label:"Beton",fields:[["delka","Délka desky (m)",5,"Délka betonové desky nebo základu v metrech."],["sirka","Šířka desky (m)",4,"Šířka betonové desky v metrech."],["tloustka","Tloušťka (m)",0.15,"Tloušťka desky v metrech. Např. 0,15 = 15 cm."],
+   ["rezerva","Rezerva (%)",10,"Kolik procent navíc připočítat pro jistotu – na prořez, ztráty a nerovnosti. Obvykle 5–10 %."],["baleni","Velikost balení / dodávky (m³, 0 = bez zaokrouhlení)",0.5,"Po jakých dávkách se beton dodává. Množství se zaokrouhlí nahoru na celé dávky. 0 = nezaokrouhlovat."]],
   compute:function(v){var raw=v.delka*v.sirka*v.tloustka;return{raw:raw,unit:"m³",name:"Beton",
    explain:"Objem = "+v.delka+" × "+v.sirka+" × "+v.tloustka+" = "+raw.toFixed(2)+" m³"}}},
- barva:{label:"Barva",fields:[["plocha","Plocha stěn (m²)",40],["vrstvy","Počet vrstev",2],["vydatnost","Vydatnost (m²/l)",8],
-   ["rezerva","Rezerva (%)",10],["baleni","Velikost plechovky (l)",5]],
+ barva:{label:"Barva",fields:[["plocha","Plocha stěn (m²)",40,"Celková plocha, kterou budete malovat. Délka stěny × výška, sečtěte všechny stěny."],["vrstvy","Počet vrstev",2,"Kolikrát budete natírat. Obvykle 2 vrstvy."],["vydatnost","Vydatnost (m²/l)",8,"Kolik m² natře 1 litr barvy. Najdete na plechovce, obvykle 6–10 m²/l."],
+   ["rezerva","Rezerva (%)",10,"Kolik procent navíc připočítat pro jistotu – na prořez, ztráty a nerovnosti. Obvykle 5–10 %."],["baleni","Velikost plechovky (l)",5,"Objem jedné plechovky barvy. Výsledek se zaokrouhlí na celé plechovky."]],
   compute:function(v){var raw=v.plocha*v.vrstvy/Math.max(v.vydatnost,0.01);return{raw:raw,unit:"l",name:"Barva",
    explain:v.plocha+" m² × "+v.vrstvy+" vrstvy ÷ "+v.vydatnost+" m²/l = "+raw.toFixed(2)+" l"}}},
- zdivo:{label:"Zdivo",fields:[["plocha","Plocha zdi (m²)",20],["sirka","Šířka tvárnice/cihly (m)",0.44],["vyska","Výška tvárnice/cihly (m)",0.25],
-   ["rezerva","Rezerva (%)",5],["baleni","Kusů na paletě (0 = bez zaokrouhlení)",60]],
+ zdivo:{label:"Zdivo",fields:[["plocha","Plocha zdi (m²)",20,"Plocha zdi, kterou budete zdít: délka × výška."],["sirka","Šířka tvárnice/cihly (m)",0.44,"Délka jedné tvárnice v metrech. Např. 0,44 = 44 cm."],["vyska","Výška tvárnice/cihly (m)",0.25,"Výška jedné tvárnice v metrech. Např. 0,25 = 25 cm."],
+   ["rezerva","Rezerva (%)",5,"Kolik procent navíc připočítat na rozbití a prořez. Obvykle 5 %."],["baleni","Kusů na paletě (0 = bez zaokrouhlení)",60,"Kolik tvárnic je na jedné paletě. Množství se zaokrouhlí na celé palety. 0 = nezaokrouhlovat."]],
   compute:function(v){var per=1/Math.max(v.sirka*v.vyska,0.0001);var raw=v.plocha*per;
    return{raw:raw,unit:"ks",name:"Tvárnice / cihly",
    explain:per.toFixed(1)+" ks/m² × "+v.plocha+" m² = "+Math.ceil(raw)+" ks; odhad malty cca "+(v.plocha*0.03).toFixed(2)+" m³"}}},
- dlazba:{label:"Dlažba / obklady",fields:[["plocha","Plocha (m²)",12],["sirka","Šířka dlaždice (m)",0.6],["vyska","Výška dlaždice (m)",0.6],
-   ["rezerva","Rezerva na prořez (%)",10],["baleni","m² v balení (0 = bez zaokrouhlení)",1.44]],
+ dlazba:{label:"Dlažba / obklady",fields:[["plocha","Plocha (m²)",12,"Plocha podlahy nebo stěny, kterou budete obkládat."],["sirka","Šířka dlaždice (m)",0.6,"Šířka jedné dlaždice v metrech. Např. 0,6 = 60 cm."],["vyska","Výška dlaždice (m)",0.6,"Výška (délka) jedné dlaždice v metrech."],
+   ["rezerva","Rezerva na prořez (%)",10,"Kolik procent dlažby navíc na prořez u okrajů. Obvykle 10 %, u složitých tvarů víc."],["baleni","m² v balení (0 = bez zaokrouhlení)",1.44,"Kolik m² dlažby je v jednom balení (na krabici). Množství se zaokrouhlí na celá balení. 0 = nezaokrouhlovat."]],
   compute:function(v){var raw=v.plocha;var pcs=Math.ceil(v.plocha/Math.max(v.sirka*v.vyska,0.0001));
    return{raw:raw,unit:"m²",name:"Dlažba / obklady",
    explain:v.plocha+" m² ≈ "+pcs+" dlaždic "+v.sirka+"×"+v.vyska+" m (bez rezervy)"}}}
@@ -313,7 +355,7 @@ function renderCalc(){
  $("app").innerHTML='<h1>Kalkulačky materiálu</h1><div class="tabs">'
  +Object.keys(CALCS).map(function(k){return '<button data-c="'+k+'" class="'+(k===calcTab?"on":"")+'">'+CALCS[k].label+'</button>'}).join("")
  +'</div><div class="card"><h2>'+c.label+'</h2>'
- +c.fields.map(function(f){return '<label>'+f[1]+'</label><input id="cf-'+f[0]+'" type="number" step="any" value="'+f[2]+'">'}).join("")
+ +c.fields.map(function(f){return '<label>'+f[1]+(f[3]?'<span class="info" onclick="var h=document.getElementById(\'help-cf-'+f[0]+'\');h.classList.toggle(\'on\')">i</span><div class="help" id="help-cf-'+f[0]+'">'+f[3]+'</div>':'')+'</label><input id="cf-'+f[0]+'" type="number" step="any" value="'+f[2]+'">'}).join("")
  +'<button id="c-calc">Spočítat</button><div id="c-out"></div></div>';
  document.querySelectorAll("[data-c]").forEach(function(b){b.onclick=function(){calcTab=b.dataset.c;render()}});
  $("c-calc").onclick=function(){
@@ -326,13 +368,13 @@ function renderCalc(){
    +'<p>S rezervou '+(v.rezerva||0)+' %: <b>'+withRes.toFixed(2)+' '+r.unit+'</b>'
    +(packs?' → <b>'+packs+' balení</b> = '+qty+' '+r.unit:"")+'</p>'
    +'<h3>Přidat do zakázky jako materiál</h3>'
-   +(jobs.length?'<label>Zakázka</label><select id="c-job">'
+   +(jobs.length?lbl("c-job","Zakázka")+'<select id="c-job">'
      +jobs.map(function(j){return '<option value="'+j.id+'"'+(j.id===currentJobId?" selected":"")+'>'+esc(j.title)+'</option>'}).join("")+'</select>'
      :'<p class="mut">Nejdřív vytvořte zakázku v záložce Zakázky.</p>')
-   +'<label>Název položky</label><input id="c-name" value="'+esc(r.name)+'">'
-   +'<div class="row"><div><label>Množství ('+r.unit+') – lze ručně upravit</label><input id="c-qty" type="number" step="any" value="'+qty+'"></div>'
-   +'<div><label>Cena / '+r.unit+' (Kč)</label><input id="c-price" type="number" step="any"></div>'
-   +'<div><label>Náklad / '+r.unit+' (Kč)</label><input id="c-cost" type="number" step="any"></div></div>'
+   +lbl("c-name","Název položky")+'<input id="c-name" value="'+esc(r.name)+'">'
+    +'<div class="row"><div>'+lbl("c-qty","Množství ("+r.unit+") – lze ručně upravit")+'<input id="c-qty" type="number" step="any" value="'+qty+'"></div>'
+    +'<div>'+lbl("c-price","Cena / "+r.unit+" (Kč)")+'<input id="c-price" type="number" step="any"></div>'
+    +'<div>'+lbl("c-cost","Náklad / "+r.unit+" (Kč)")+'<input id="c-cost" type="number" step="any"></div></div>'
    +(jobs.length?'<button id="c-add">Přidat do zakázky</button>':"")
    +'<p id="c-msg" class="ok"></p>';
    var add=$("c-add");if(add)add.onclick=function(){
@@ -346,10 +388,10 @@ function renderCalc(){
 function renderPrice(){
  var d=data(),s=d.settings;
  $("app").innerHTML='<h1>Ceník a sazby</h1><div class="card"><h2>Hodinové sazby podle řemesla</h2>'
- +TRADES.map(function(t){return '<label>'+esc(t)+' (Kč/hod)</label><input id="rate-'+esc(t)+'" type="number" step="any" value="'+esc(s.rates[t]||0)+'">'}).join("")
- +'<div class="row"><div><label>Výchozí marže na materiál (%)</label><input id="set-margin" type="number" step="any" value="'+esc(s.margin)+'"></div>'
- +'<div><label>Výchozí doprava (Kč)</label><input id="set-transport" type="number" step="any" value="'+esc(s.transport)+'"></div>'
- +'<div><label>Výchozí DPH</label><select id="set-vat">'+[21,12,0].map(function(v){return '<option value="'+v+'"'+(num(s.vat)===v?" selected":"")+'>'+v+' %</option>'}).join("")+'</select></div></div>'
+ +TRADES.map(function(t){return '<label>'+esc(t)+' (Kč/hod)<span class="info" onclick="var h=document.getElementById(\'help-rate\');h.classList.toggle(\'on\')">i</span></label><input id="rate-'+esc(t)+'" type="number" step="any" value="'+esc(s.rates[t]||0)+'">'}).join("")
+ +'<div class="row"><div>'+lbl("set-margin","Výchozí marže na materiál (%)")+'<input id="set-margin" type="number" step="any" value="'+esc(s.margin)+'"></div>'
+ +'<div>'+lbl("set-transport","Výchozí doprava (Kč)")+'<input id="set-transport" type="number" step="any" value="'+esc(s.transport)+'"></div>'
+ +'<div>'+lbl("set-vat","Výchozí DPH")+'<select id="set-vat">'+[21,12,0].map(function(v){return '<option value="'+v+'"'+(num(s.vat)===v?" selected":"")+'>'+v+' %</option>'}).join("")+'</select></div></div>'
  +'<button id="set-save">Uložit sazby a nastavení</button><p id="set-msg" class="ok"></p></div>'
  +'<div class="card"><h2>Uložený ceník materiálu</h2>'
  +(d.priceList.length?'<table>'+d.priceList.map(function(p,i){
@@ -357,10 +399,10 @@ function renderPrice(){
    +(num(p.cost)?' · náklad '+fmt(p.cost):"")+'</div></td>'
    +'<td class="r"><button class="small sec" data-pdel="'+i+'">Smazat</button></td></tr>'}).join("")+'</table>'
    :'<p class="mut">Ceník je prázdný.</p>')
- +'<h3>Přidat položku</h3><label>Název</label><input id="p-name">'
- +'<div class="row"><div><label>Jednotka</label><input id="p-unit" value="ks"></div>'
- +'<div><label>Cena (Kč)</label><input id="p-price" type="number" step="any"></div>'
- +'<div><label>Náklad (Kč)</label><input id="p-cost" type="number" step="any"></div></div>'
+ +'<h3>Přidat položku</h3>'+lbl("p-name","Název")+'<input id="p-name">'
+ +'<div class="row"><div>'+lbl("p-unit","Jednotka")+'<input id="p-unit" value="ks"></div>'
+ +'<div>'+lbl("p-price","Cena (Kč)")+'<input id="p-price" type="number" step="any"></div>'
+ +'<div>'+lbl("p-cost","Náklad (Kč)")+'<input id="p-cost" type="number" step="any"></div></div>'
  +'<button id="p-add">Přidat do ceníku</button></div>';
  $("set-save").onclick=function(){var d2=data();
    TRADES.forEach(function(t){d2.settings.rates[t]=num($("rate-"+t).value)});
@@ -379,7 +421,7 @@ function renderAccount(u){
  $("app").innerHTML='<h1>Můj účet</h1><div class="card">'
  +'<p><b>'+esc(u.name||"")+'</b><br>'+esc(u.email)+'</p><p>'+status+'</p>'
  +(msg?'<p class="err">'+esc(msg)+'</p>':"")
- +(!u.lifetime?'<h2>Aktivovat přístupový kód</h2><label>Kód</label><input id="ac-code" autocapitalize="characters">'
+ +(!u.lifetime?'<h2>Aktivovat přístupový kód</h2>'+lbl("ac-code","Kód")+'<input id="ac-code" autocapitalize="characters">'
    +'<button id="ac-go">Aktivovat kód</button>':"")
  +'<button class="sec" id="ac-out">Odhlásit se</button></div>'
  +'<div class="card"><h2>Smazání účtu</h2><p class="mut">Smaže účet i všechna data uložená v tomto zařízení. Tuto akci nelze vrátit.</p>'
