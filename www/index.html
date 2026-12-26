@@ -424,12 +424,15 @@ function renderAccount(u){
  +(!u.lifetime?'<h2>Aktivovat přístupový kód</h2>'+lbl("ac-code","Kód")+'<input id="ac-code" autocapitalize="characters">'
    +'<button id="ac-go">Aktivovat kód</button>':"")
  +'<button class="sec" id="ac-out">Odhlásit se</button></div>'
+ +'<div class="card"><h2>Zpětná vazba</h2><p class="mut">Našli jste chybu, něco vám chybí, nebo máte nápad na vylepšení? Napište nám – každá připomínka pomůže aplikaci zlepšit.</p>'
+ +'<button id="ac-feedback">Napsat zpětnou vazbu</button></div>'
  +'<div class="card"><h2>Smazání účtu</h2><p class="mut">Smaže účet i všechna data uložená v tomto zařízení. Tuto akci nelze vrátit.</p>'
  +'<button class="danger" id="ac-del">Smazat můj účet a data</button></div>';
  var go=$("ac-go");if(go)go.onclick=function(){var code=$("ac-code").value.trim().toUpperCase();
    if(!isLifetimeCode(code)){msg="Tento kód není platný.";return render()}
    var all=users();all[u.email].lifetime=true;all[u.email].code=code;saveUsers(all);msg="";render()};
  $("ac-out").onclick=logout;
+ $("ac-feedback").onclick=function(){location.href="mailto:kacama21@gmail.com?subject="+encodeURIComponent("Řemeslo – zpětná vazba")+"&body="+encodeURIComponent("Dobrý den,\n\nzpětná vazba k aplikaci Řemeslo:\n\n")};
  $("ac-del").onclick=function(){if(!confirm("Opravdu smazat účet a všechna data?"))return;
    var all=users();delete all[u.email];saveUsers(all);
    localStorage.removeItem(dataKey());logout()};
