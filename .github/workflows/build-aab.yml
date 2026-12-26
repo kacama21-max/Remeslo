@@ -28,7 +28,7 @@ jobs:
       - name: Set SDK 36 and version
         run: |
           sed -i 's/compileSdkVersion = [0-9]*/compileSdkVersion = 36/; s/targetSdkVersion = [0-9]*/targetSdkVersion = 36/; s/minSdkVersion = [0-9]*/minSdkVersion = 24/' android/variables.gradle || true
-          sed -i 's/versionCode [0-9]*/versionCode 2/; s/versionName "[^"]*"/versionName "1.1"/' android/app/build.gradle || true
+          sed -i 's/versionCode [0-9]*/versionCode 3/; s/versionName "[^"]*"/versionName "1.2"/' android/app/build.gradle || true
       - name: Create upload keystore
         run: keytool -genkeypair -v -keystore upload-keystore.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000 -storepass remeslo-upload-2026 -keypass remeslo-upload-2026 -dname "CN=Martin Straka, O=Kacafirek21, C=CZ"
       - name: Build release AAB
