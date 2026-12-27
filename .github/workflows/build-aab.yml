@@ -30,12 +30,12 @@ jobs:
           sed -i 's/compileSdkVersion = [0-9]*/compileSdkVersion = 36/; s/targetSdkVersion = [0-9]*/targetSdkVersion = 36/; s/minSdkVersion = [0-9]*/minSdkVersion = 24/' android/variables.gradle || true
           sed -i 's/versionCode [0-9]*/versionCode 5/; s/versionName "[^"]*"/versionName "1.4"/' android/app/build.gradle || true
       - name: Create upload keystore
-        run: keytool -genkeypair -v -keystore upload-keystore.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000 -storepass remeslo-upload-2026 -keypass remeslo-upload-2026 -dname "CN=Martin Straka, O=Kacafirek21, C=CZ"
+        run: keytool -genkeypair -v -keystore upload-keystore.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000 -storepass ${{ secrets.KEYSTORE_PASSWORD }} -keypass ${{ secrets.KEYSTORE_PASSWORD }} -dname "CN=Martin Straka, O=Kacafirek21, C=CZ"
       - name: Build release AAB
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew bundleRelease -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/upload-keystore.jks -Pandroid.injected.signing.store.password=remeslo-upload-2026 -Pandroid.injected.signing.key.alias=upload -Pandroid.injected.signing.key.password=remeslo-upload-2026
+          ./gradlew bundleRelease -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/upload-keystore.jks -Pandroid.injected.signing.store.password=${{ secrets.KEYSTORE_PASSWORD }} -Pandroid.injected.signing.key.alias=upload -Pandroid.injected.signing.key.password=${{ secrets.KEYSTORE_PASSWORD }}
       - name: Upload AAB and keystore
         uses: actions/upload-artifact@v4
         with:
